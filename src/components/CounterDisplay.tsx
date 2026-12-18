@@ -18,13 +18,20 @@ interface CounterDisplayProps {
   session: DhikrSession;
   fullScreenTap: boolean;
   justReachedTarget: boolean;
+  compact?: boolean;
   onIncrement: () => void;
   onDecrement: () => void;
   onRequestReset: () => void;
 }
 
-function getFontSizeClass(count: number): string {
+function getFontSizeClass(count: number, compact: boolean): string {
   const digits = String(count).length;
+  if (compact) {
+    if (digits <= 3) return 'text-[3.4rem] leading-none';
+    if (digits === 4) return 'text-[2.85rem] leading-none';
+    if (digits === 5) return 'text-[2.35rem] leading-none';
+    return 'text-[2rem] leading-none';
+  }
   if (digits <= 3) return 'text-[4.75rem] leading-none';
   if (digits === 4) return 'text-[4rem] leading-none';
   if (digits === 5) return 'text-[3.25rem] leading-none';
@@ -35,6 +42,7 @@ export const CounterDisplay: React.FC<CounterDisplayProps> = ({
   session,
   fullScreenTap,
   justReachedTarget,
+  compact = false,
   onIncrement,
   onDecrement,
   onRequestReset,
@@ -102,12 +110,13 @@ export const CounterDisplay: React.FC<CounterDisplayProps> = ({
     onIncrement();
   };
 
-  // SVG Ring Geometry
-  const ringSize = 296;
-  const strokeWidth = 5.5;
-  const radius = (ringSize - strokeWidth * 2 - 16) / 2;
+  // SVG Ring Geometry (adapts smoothly when Dua card is open)
+  const ringSize = compact ? 204 : 296;
+  const strokeWidth = compact ? 4.5 : 5.5;
+  const radius = (ringSize - strokeWidth * 2 - (compact ? 12 : 16)) / 2;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = hasTarget ? circumference * (1 - progress) : circumference;
+  const innerInsetPx = compact ? 14 : 20;
 
   const displayedCount = hasTarget ? cycleCount : session.count;
 
@@ -120,9 +129,9 @@ export const CounterDisplay: React.FC<CounterDisplayProps> = ({
     >
       {/* Ambient radial aura behind ring */}
       <div
-        className={`pointer-events-none absolute h-[380px] w-[380px] rounded-full blur-3xl transition-all duration-500 ${
-          isGoldState ? 'animate-aura-breathe' : ''
-        }`}
+        className={`pointer-events-none absolute rounded-full blur-3xl transition-all duration-500 ${
+          compact ? 'h-[260px] w-[260px]' : 'h-[380px] w-[380px]'
+        } ${isGoldState ? 'animate-aura-breathe' : ''}`}
         style={{
           background: isGoldState
             ? 'radial-gradient(circle, var(--bg-app-glow-gold) 0%, transparent 68%)'
@@ -147,7 +156,11 @@ export const CounterDisplay: React.FC<CounterDisplayProps> = ({
         ))}
 
       {/* Subtle status pill when target hit or multiple rounds */}
-      <div className="mb-5 h-8 flex items-center justify-center z-10">
+      <div
+        className={`flex items-center justify-center z-10 transition-all duration-250 ${
+          compact ? 'mb-2 h-6' : 'mb-5 h-8'
+        }`}
+      >
         {isGoldState ? (
           <div
             style={{
@@ -193,40 +206,41 @@ export const CounterDisplay: React.FC<CounterDisplayProps> = ({
           height: ringSize,
           transform: pressed ? 'scale3d(0.962, 0.962, 1)' : 'scale3d(1, 1, 1)',
           transition: pressed
-            ? 'transform 95ms cubic-bezier(0.22, 1, 0.36, 1)'
-            : 'transform 360ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+            ? 'transform 95ms cubic-bezier(0.22, 1, 0.36, 1), width 280ms cubic-bezier(0.22, 1, 0.36, 1), height 280ms cubic-bezier(0.22, 1, 0.36, 1)'
+            : 'transform 360ms cubic-bezier(0.34, 1.56, 0.64, 1), width 280ms cubic-bezier(0.22, 1, 0.36, 1), height 280ms cubic-bezier(0.22, 1, 0.36, 1)',
           willChange: 'transform',
         }}
       >
-        {/* Outer fluid pulse rings (supports overlapping rapid taps) */}
+        {/* Outer fluid pulse rings */}
         {pulses.map((p) => (
           <span
             key={p.id}
             style={{
               borderColor: p.isGold ? 'var(--gold)' : 'var(--accent)',
             }}
-            className="pointer-events-none absolute inset-2.5 rounded-full border-[1.5px] animate-ring-halo"
+            className="pointer-events-none absolute inset-2 rounded-full border-[1.5px] animate-ring-halo"
           />
         ))}
 
         {/* Inner tactile glass disk */}
         <div
           style={{
+            inset: innerInsetPx,
             backgroundColor: 'var(--bg-surface)',
             borderColor: isGoldState
               ? 'color-mix(in srgb, var(--gold) 36%, transparent)'
               : 'var(--border-subtle)',
             boxShadow: 'var(--shadow-circle)',
           }}
-          className="absolute inset-5 rounded-full border backdrop-blur-md transition-colors duration-400 overflow-hidden"
+          className="absolute rounded-full border backdrop-blur-md transition-all duration-300 overflow-hidden"
         >
           {!fullScreenTap &&
             ripples.map((r) => (
               <span
                 key={r.id}
                 style={{
-                  left: r.x - 20,
-                  top: r.y - 20,
+                  left: r.x - innerInsetPx,
+                  top: r.y - innerInsetPx,
                   background: r.isGold
                     ? 'radial-gradient(circle, var(--gold-ripple) 0%, transparent 70%)'
                     : 'radial-gradient(circle, var(--accent-ripple) 0%, transparent 70%)',
@@ -276,13 +290,13 @@ export const CounterDisplay: React.FC<CounterDisplayProps> = ({
         </svg>
 
         {/* Centered Number */}
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6">
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4">
           <span
             key={`num-${session.count}`}
             style={{ color: isGoldState ? 'var(--gold)' : 'var(--text-primary)' }}
             className={`tabular-nums font-semibold tracking-tight transition-colors duration-350 ${
               direction === 'down' ? 'animate-count-drop' : 'animate-count-rise'
-            } ${getFontSizeClass(displayedCount)}`}
+            } ${getFontSizeClass(displayedCount, compact)}`}
           >
             {displayedCount.toLocaleString('tr-TR')}
           </span>
@@ -290,7 +304,9 @@ export const CounterDisplay: React.FC<CounterDisplayProps> = ({
           {hasTarget ? (
             <span
               style={{ color: 'var(--text-secondary)' }}
-              className="mt-2.5 text-sm font-medium tabular-nums tracking-wide"
+              className={`${
+                compact ? 'mt-1.5 text-xs' : 'mt-2.5 text-sm'
+              } font-medium tabular-nums tracking-wide`}
             >
               / {target.toLocaleString('tr-TR')}
             </span>
@@ -308,7 +324,9 @@ export const CounterDisplay: React.FC<CounterDisplayProps> = ({
       {/* Ring-Bottom Controls: Left Decrement (-), Right Reset */}
       <div
         onPointerDown={(e) => e.stopPropagation()}
-        className="z-10 mt-7 w-[276px] flex items-center justify-between px-3"
+        className={`z-10 flex items-center justify-between transition-all duration-250 ${
+          compact ? 'mt-4 w-[224px] px-2' : 'mt-7 w-[276px] px-3'
+        }`}
       >
         <button
           type="button"
@@ -320,11 +338,13 @@ export const CounterDisplay: React.FC<CounterDisplayProps> = ({
             color: session.count === 0 ? 'var(--text-muted)' : 'var(--text-primary)',
             boxShadow: 'var(--shadow-soft)',
           }}
-          className="btn-spring flex h-12 w-12 items-center justify-center rounded-full border backdrop-blur-md disabled:opacity-35 cursor-pointer"
+          className={`btn-spring flex items-center justify-center rounded-full border backdrop-blur-md disabled:opacity-35 cursor-pointer ${
+            compact ? 'h-10 w-10' : 'h-12 w-12'
+          }`}
           aria-label="Sayıyı bir azalt"
           title="Eksilt (-1)"
         >
-          <Minus className="h-5 w-5" strokeWidth={2.2} />
+          <Minus className={compact ? 'h-4 w-4' : 'h-5 w-5'} strokeWidth={2.2} />
         </button>
 
         <button
@@ -339,16 +359,22 @@ export const CounterDisplay: React.FC<CounterDisplayProps> = ({
             color: session.count === 0 ? 'var(--text-muted)' : 'var(--text-primary)',
             boxShadow: 'var(--shadow-soft)',
           }}
-          className="btn-spring flex h-12 w-12 items-center justify-center rounded-full border backdrop-blur-md disabled:opacity-35 cursor-pointer"
+          className={`btn-spring flex items-center justify-center rounded-full border backdrop-blur-md disabled:opacity-35 cursor-pointer ${
+            compact ? 'h-10 w-10' : 'h-12 w-12'
+          }`}
           aria-label="Sayacı sıfırla"
           title="Sıfırla"
         >
-          <RotateCcw className="h-[18px] w-[18px]" strokeWidth={2} />
+          <RotateCcw className={compact ? 'h-4 w-4' : 'h-[18px] w-[18px]'} strokeWidth={2} />
         </button>
       </div>
 
       {/* Subtle hint for full-screen tap mode */}
-      <div className="mt-5 h-5 flex items-center justify-center z-10">
+      <div
+        className={`flex items-center justify-center z-10 ${
+          compact ? 'mt-2 h-4' : 'mt-5 h-5'
+        }`}
+      >
         {fullScreenTap && (
           <span
             style={{ color: 'var(--text-muted)' }}

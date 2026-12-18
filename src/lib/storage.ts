@@ -80,6 +80,7 @@ export function getInitialState(): AppState {
       theme: 'emerald',
       hapticsEnabled: true,
       fullScreenTap: false,
+      showDuaText: false,
     },
   };
 
@@ -141,6 +142,10 @@ export function getInitialState(): AppState {
         fullScreenTap:
           typeof parsed.settings?.fullScreenTap === 'boolean'
             ? parsed.settings.fullScreenTap
+            : false,
+        showDuaText:
+          typeof parsed.settings?.showDuaText === 'boolean'
+            ? parsed.settings.showDuaText
             : false,
       },
     };

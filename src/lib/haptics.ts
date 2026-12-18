@@ -4,6 +4,7 @@ import { Haptics } from '@capacitor/haptics';
 interface ZikirHapticsNative {
   tap(): Promise<void>;
   undo(): Promise<void>;
+  milestone(): Promise<void>;
   target(): Promise<void>;
 }
 
@@ -55,6 +56,25 @@ export async function triggerUndoHaptic(enabled: boolean): Promise<void> {
     }
   }
   webVibrate(18);
+}
+
+export async function triggerMilestoneHaptic(enabled: boolean): Promise<void> {
+  if (!enabled) return;
+
+  if (Capacitor.isNativePlatform()) {
+    try {
+      await ZikirHaptics.milestone();
+      return;
+    } catch {
+      try {
+        await Haptics.vibrate({ duration: 55 });
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
+  }
+  webVibrate([35, 65, 35]);
 }
 
 export async function triggerTargetReachedHaptic(enabled: boolean): Promise<void> {

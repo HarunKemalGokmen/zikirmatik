@@ -24,6 +24,7 @@ export interface AppSettings {
   theme: ThemeId;
   hapticsEnabled: boolean;
   fullScreenTap: boolean;
+  showDuaText: boolean;
 }
 
 export interface AppState {

@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import {
   BarChart3,
+  BookOpen,
   CalendarDays,
   Check,
   ChevronDown,
@@ -27,11 +28,13 @@ import {
   isWeeklyId,
 } from './lib/weekly';
 import {
+  triggerMilestoneHaptic,
   triggerTapHaptic,
   triggerTargetReachedHaptic,
   triggerUndoHaptic,
 } from './lib/haptics';
 import { CounterDisplay } from './components/CounterDisplay';
+import { DuaCard } from './components/DuaCard';
 import { SessionSheet } from './components/SessionSheet';
 import { StatsSheet } from './components/StatsSheet';
 import { SettingsSheet } from './components/SettingsSheet';
@@ -57,16 +60,24 @@ export default function App() {
     [state.weekly.counts]
   );
 
+  const activeWeeklyItem = useMemo(
+    () => getWeeklyItemById(state.activeSessionId),
+    [state.activeSessionId]
+  );
+  const canShowDua = Boolean(activeWeeklyItem);
+  const isDuaVisible = canShowDua && state.settings.showDuaText;
+
   // Build unified active DhikrSession object for CounterDisplay
   const activeSession: DhikrSession = useMemo(() => {
-    const weeklyItem = getWeeklyItemById(state.activeSessionId);
-    if (weeklyItem) {
-      const isToday = todayWeeklyItem?.id === weeklyItem.id;
+    if (activeWeeklyItem) {
+      const isToday = todayWeeklyItem?.id === activeWeeklyItem.id;
       return {
-        id: weeklyItem.id,
-        name: isToday ? weeklyItem.title : `${weeklyItem.shortDay} · ${weeklyItem.title}`,
-        count: state.weekly.counts[weeklyItem.id] || 0,
-        target: weeklyItem.target,
+        id: activeWeeklyItem.id,
+        name: isToday
+          ? activeWeeklyItem.title
+          : `${activeWeeklyItem.shortDay} · ${activeWeeklyItem.title}`,
+        count: state.weekly.counts[activeWeeklyItem.id] || 0,
+        target: activeWeeklyItem.target,
         isFree: false,
         createdAt: state.weekly.weekKey,
         updatedAt: state.weekly.weekKey,
@@ -76,7 +87,7 @@ export default function App() {
     return (
       state.sessions.find((s) => s.id === state.activeSessionId) || state.sessions[0]
     );
-  }, [state.activeSessionId, state.sessions, state.weekly, todayWeeklyItem]);
+  }, [activeWeeklyItem, state.activeSessionId, state.sessions, state.weekly, todayWeeklyItem]);
 
   // Persist state on changes
   useEffect(() => {
@@ -129,6 +140,9 @@ export default function App() {
     const nextCount = activeSession.count + 1;
     const reachedTarget =
       hasTarget && nextCount > 0 && nextCount % (activeSession.target as number) === 0;
+    const reachedHundredthPrep = Boolean(
+      activeWeeklyItem?.dua.everyHundredth && nextCount % 100 === 99
+    );
 
     if (reachedTarget) {
       triggerTargetReachedHaptic(state.settings.hapticsEnabled);
@@ -137,6 +151,9 @@ export default function App() {
       targetTimerRef.current = window.setTimeout(() => {
         setJustReachedTarget(false);
       }, 2400);
+    } else if (reachedHundredthPrep) {
+      triggerMilestoneHaptic(state.settings.hapticsEnabled);
+      if (justReachedTarget) setJustReachedTarget(false);
     } else {
       triggerTapHaptic(state.settings.hapticsEnabled);
       if (justReachedTarget) setJustReachedTarget(false);
@@ -170,7 +187,7 @@ export default function App() {
         totalAllTime: prev.totalAllTime + 1,
       };
     });
-  }, [activeSession, justReachedTarget, state.settings.hapticsEnabled]);
+  }, [activeSession, activeWeeklyItem, justReachedTarget, state.settings.hapticsEnabled]);
 
   const handleDecrement = useCallback(() => {
     if (activeSession.count <= 0) return;
@@ -479,17 +496,27 @@ export default function App() {
           </div>
         </div>
 
+        {/* Optional Dua Text Card (only for our 6 weekly scheduled dhikrs) */}
+        {isDuaVisible && activeWeeklyItem && (
+          <DuaCard
+            sessionId={activeWeeklyItem.id}
+            dua={activeWeeklyItem.dua}
+            count={activeSession.count}
+          />
+        )}
+
         {/* Center Interactive Ring Counter + Decrement & Reset Below */}
         <CounterDisplay
           session={activeSession}
           fullScreenTap={state.settings.fullScreenTap}
           justReachedTarget={justReachedTarget}
+          compact={isDuaVisible}
           onIncrement={handleIncrement}
           onDecrement={handleDecrement}
           onRequestReset={() => setActiveModal('confirmReset')}
         />
 
-        {/* Minimal Floating Bottom Dock for Full-Screen Tap & Haptics */}
+        {/* Minimal Floating Bottom Dock */}
         <footer className="safe-bottom px-5 pt-1 flex justify-center z-20">
           <div
             style={{
@@ -497,7 +524,7 @@ export default function App() {
               borderColor: 'var(--border-subtle)',
               boxShadow: 'var(--shadow-soft)',
             }}
-            className="inline-flex items-center gap-1.5 rounded-full border p-1.5 backdrop-blur-md"
+            className="inline-flex items-center gap-1 rounded-full border p-1.5 backdrop-blur-md"
           >
             <button
               type="button"
@@ -512,7 +539,7 @@ export default function App() {
                   ? 'var(--accent)'
                   : 'var(--text-secondary)',
               }}
-              className="btn-spring flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium cursor-pointer"
+              className="btn-spring flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium cursor-pointer"
               aria-label="Tam ekran dokunma modu"
             >
               <Hand className="h-3.5 w-3.5" />
@@ -532,12 +559,35 @@ export default function App() {
                   ? 'var(--accent)'
                   : 'var(--text-secondary)',
               }}
-              className="btn-spring flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium cursor-pointer"
+              className="btn-spring flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium cursor-pointer"
               aria-label="Titreşimi aç veya kapat"
             >
               <Vibrate className="h-3.5 w-3.5" />
               <span>Titreşim</span>
             </button>
+
+            {canShowDua && (
+              <button
+                type="button"
+                onClick={() =>
+                  handleUpdateSettings({ showDuaText: !state.settings.showDuaText })
+                }
+                style={{
+                  backgroundColor: state.settings.showDuaText
+                    ? 'var(--accent-soft)'
+                    : 'transparent',
+                  color: state.settings.showDuaText
+                    ? 'var(--accent)'
+                    : 'var(--text-secondary)',
+                }}
+                className="btn-spring flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium cursor-pointer"
+                aria-label="Dua metnini göster veya gizle"
+                aria-pressed={state.settings.showDuaText}
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                <span>Dua</span>
+              </button>
+            )}
           </div>
         </footer>
       </div>

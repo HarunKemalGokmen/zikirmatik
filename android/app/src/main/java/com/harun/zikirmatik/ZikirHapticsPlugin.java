@@ -111,6 +111,14 @@ public class ZikirHapticsPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void milestone(PluginCall call) {
+        long[] timings = new long[] { 0, 38, 70, 38 };
+        int[] amplitudes = new int[] { 0, 220, 0, 220 };
+        triggerPattern(timings, amplitudes);
+        call.resolve();
+    }
+
+    @PluginMethod
     public void target(PluginCall call) {
         long[] timings = new long[] { 0, 75, 85, 75, 85, 180 };
         int[] amplitudes = new int[] { 0, 255, 0, 255, 0, 255 };
