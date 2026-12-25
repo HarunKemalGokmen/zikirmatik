@@ -31,15 +31,11 @@ export const StatsSheet: React.FC<StatsSheetProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] animate-fade-in"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-[4px] animate-fade-in"
       onClick={onClose}
     >
       <div
-        style={{
-          backgroundColor: 'var(--bg-surface-solid)',
-          borderColor: 'var(--border-subtle)',
-        }}
-        className="w-full max-w-md rounded-t-[2rem] border-t px-5 pt-3 pb-6 safe-bottom shadow-2xl animate-sheet-up max-h-[85vh] flex flex-col"
+        className="sheet-surface w-full max-w-md rounded-t-[2rem] border-t px-5 pt-3 pb-6 safe-bottom animate-sheet-up max-h-[85vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div

@@ -28,6 +28,12 @@ import {
   isWeeklyId,
 } from './lib/weekly';
 import {
+  DAILY_EVRAD_ITEMS,
+  getEvradCounterById,
+  isEvradCounterId,
+  type EvradCounterOption,
+} from './lib/evrad';
+import {
   triggerMilestoneHaptic,
   triggerTapHaptic,
   triggerTargetReachedHaptic,
@@ -38,13 +44,14 @@ import { DuaCard } from './components/DuaCard';
 import { SessionSheet } from './components/SessionSheet';
 import { StatsSheet } from './components/StatsSheet';
 import { SettingsSheet } from './components/SettingsSheet';
-import { WeeklySheet } from './components/WeeklySheet';
+import { ProgramSheet, type ProgramTab } from './components/ProgramSheet';
 
-type ActiveModal = 'none' | 'sessions' | 'weekly' | 'stats' | 'settings' | 'confirmReset';
+type ActiveModal = 'none' | 'sessions' | 'program' | 'stats' | 'settings' | 'confirmReset';
 
 export default function App() {
   const [state, setState] = useState<AppState>(() => getInitialState());
   const [activeModal, setActiveModal] = useState<ActiveModal>('none');
+  const [programTab, setProgramTab] = useState<ProgramTab>('weekly');
   const [justReachedTarget, setJustReachedTarget] = useState(false);
   const targetTimerRef = useRef<number | null>(null);
 
@@ -60,11 +67,23 @@ export default function App() {
     [state.weekly.counts]
   );
 
+  const checkedDailyEvradCount = useMemo(
+    () => DAILY_EVRAD_ITEMS.filter((item) => state.evrad.dailyChecked[item.id]).length,
+    [state.evrad.dailyChecked]
+  );
+  const allDailyEvradDone = checkedDailyEvradCount === DAILY_EVRAD_ITEMS.length;
+
   const activeWeeklyItem = useMemo(
     () => getWeeklyItemById(state.activeSessionId),
     [state.activeSessionId]
   );
-  const canShowDua = Boolean(activeWeeklyItem);
+  const activeEvradCounter = useMemo(
+    () => getEvradCounterById(state.activeSessionId),
+    [state.activeSessionId]
+  );
+
+  const activeDua = activeWeeklyItem?.dua || activeEvradCounter?.dua || null;
+  const canShowDua = Boolean(activeDua);
   const isDuaVisible = canShowDua && state.settings.showDuaText;
 
   // Build unified active DhikrSession object for CounterDisplay
@@ -84,10 +103,30 @@ export default function App() {
       };
     }
 
+    if (activeEvradCounter) {
+      return {
+        id: activeEvradCounter.id,
+        name: activeEvradCounter.sessionTitle,
+        count: state.evrad.counts[activeEvradCounter.id] || 0,
+        target: activeEvradCounter.target,
+        isFree: false,
+        createdAt: state.evrad.dailyDateKey,
+        updatedAt: state.evrad.dailyDateKey,
+      };
+    }
+
     return (
       state.sessions.find((s) => s.id === state.activeSessionId) || state.sessions[0]
     );
-  }, [activeWeeklyItem, state.activeSessionId, state.sessions, state.weekly, todayWeeklyItem]);
+  }, [
+    activeEvradCounter,
+    activeWeeklyItem,
+    state.activeSessionId,
+    state.evrad,
+    state.sessions,
+    state.weekly,
+    todayWeeklyItem,
+  ]);
 
   // Persist state on changes
   useEffect(() => {
@@ -133,6 +172,11 @@ export default function App() {
     };
   }, []);
 
+  const openProgramModal = useCallback((tab: ProgramTab) => {
+    setProgramTab(tab);
+    setActiveModal('program');
+  }, []);
+
   const handleIncrement = useCallback(() => {
     const todayKey = getTodayKey();
     const hasTarget =
@@ -141,7 +185,7 @@ export default function App() {
     const reachedTarget =
       hasTarget && nextCount > 0 && nextCount % (activeSession.target as number) === 0;
     const reachedHundredthPrep = Boolean(
-      activeWeeklyItem?.dua.everyHundredth && nextCount % 100 === 99
+      activeDua?.everyHundredth && nextCount % 100 === 99
     );
 
     if (reachedTarget) {
@@ -162,15 +206,42 @@ export default function App() {
     const now = new Date().toISOString();
     setState((prev) => {
       const weeklyActive = isWeeklyId(prev.activeSessionId);
+      const evradActive = isEvradCounterId(prev.activeSessionId);
+
+      let nextEvrad = prev.evrad;
+      if (evradActive) {
+        const updatedCount = (prev.evrad.counts[prev.activeSessionId] || 0) + 1;
+        const opt = getEvradCounterById(prev.activeSessionId);
+        const shouldAutoCheckDaily = Boolean(
+          opt?.isDailyReset && updatedCount >= opt.target
+        );
+
+        nextEvrad = {
+          ...prev.evrad,
+          counts: {
+            ...prev.evrad.counts,
+            [prev.activeSessionId]: updatedCount,
+          },
+          dailyChecked:
+            shouldAutoCheckDaily && opt
+              ? {
+                  ...prev.evrad.dailyChecked,
+                  [opt.parentEvradId]: true,
+                }
+              : prev.evrad.dailyChecked,
+        };
+      }
+
       return {
         ...prev,
-        sessions: weeklyActive
-          ? prev.sessions
-          : prev.sessions.map((s) =>
-              s.id === prev.activeSessionId
-                ? { ...s, count: s.count + 1, updatedAt: now }
-                : s
-            ),
+        sessions:
+          weeklyActive || evradActive
+            ? prev.sessions
+            : prev.sessions.map((s) =>
+                s.id === prev.activeSessionId
+                  ? { ...s, count: s.count + 1, updatedAt: now }
+                  : s
+              ),
         weekly: weeklyActive
           ? {
               ...prev.weekly,
@@ -180,6 +251,7 @@ export default function App() {
               },
             }
           : prev.weekly,
+        evrad: nextEvrad,
         dailyHistory: {
           ...prev.dailyHistory,
           [todayKey]: (prev.dailyHistory[todayKey] || 0) + 1,
@@ -187,7 +259,7 @@ export default function App() {
         totalAllTime: prev.totalAllTime + 1,
       };
     });
-  }, [activeSession, activeWeeklyItem, justReachedTarget, state.settings.hapticsEnabled]);
+  }, [activeDua, activeSession, justReachedTarget, state.settings.hapticsEnabled]);
 
   const handleDecrement = useCallback(() => {
     if (activeSession.count <= 0) return;
@@ -200,18 +272,21 @@ export default function App() {
 
     setState((prev) => {
       const weeklyActive = isWeeklyId(prev.activeSessionId);
+      const evradActive = isEvradCounterId(prev.activeSessionId);
       const currentToday = prev.dailyHistory[todayKey] || 0;
       const currentWeeklyCount = prev.weekly.counts[prev.activeSessionId] || 0;
+      const currentEvradCount = prev.evrad.counts[prev.activeSessionId] || 0;
 
       return {
         ...prev,
-        sessions: weeklyActive
-          ? prev.sessions
-          : prev.sessions.map((s) =>
-              s.id === prev.activeSessionId
-                ? { ...s, count: Math.max(0, s.count - 1), updatedAt: now }
-                : s
-            ),
+        sessions:
+          weeklyActive || evradActive
+            ? prev.sessions
+            : prev.sessions.map((s) =>
+                s.id === prev.activeSessionId
+                  ? { ...s, count: Math.max(0, s.count - 1), updatedAt: now }
+                  : s
+              ),
         weekly: weeklyActive
           ? {
               ...prev.weekly,
@@ -221,6 +296,15 @@ export default function App() {
               },
             }
           : prev.weekly,
+        evrad: evradActive
+          ? {
+              ...prev.evrad,
+              counts: {
+                ...prev.evrad.counts,
+                [prev.activeSessionId]: Math.max(0, currentEvradCount - 1),
+              },
+            }
+          : prev.evrad,
         dailyHistory: {
           ...prev.dailyHistory,
           [todayKey]: Math.max(0, currentToday - 1),
@@ -237,13 +321,15 @@ export default function App() {
 
     setState((prev) => {
       const weeklyActive = isWeeklyId(prev.activeSessionId);
+      const evradActive = isEvradCounterId(prev.activeSessionId);
       return {
         ...prev,
-        sessions: weeklyActive
-          ? prev.sessions
-          : prev.sessions.map((s) =>
-              s.id === prev.activeSessionId ? { ...s, count: 0, updatedAt: now } : s
-            ),
+        sessions:
+          weeklyActive || evradActive
+            ? prev.sessions
+            : prev.sessions.map((s) =>
+                s.id === prev.activeSessionId ? { ...s, count: 0, updatedAt: now } : s
+              ),
         weekly: weeklyActive
           ? {
               ...prev.weekly,
@@ -253,6 +339,15 @@ export default function App() {
               },
             }
           : prev.weekly,
+        evrad: evradActive
+          ? {
+              ...prev.evrad,
+              counts: {
+                ...prev.evrad.counts,
+                [prev.activeSessionId]: 0,
+              },
+            }
+          : prev.evrad,
       };
     });
     setActiveModal('none');
@@ -273,6 +368,35 @@ export default function App() {
     setState((prev) => ({
       ...prev,
       activeSessionId: id,
+    }));
+  }, []);
+
+  const handleToggleDailyCheck = useCallback(
+    (evradId: string) => {
+      triggerTapHaptic(state.settings.hapticsEnabled);
+      setState((prev) => ({
+        ...prev,
+        evrad: {
+          ...prev.evrad,
+          dailyChecked: {
+            ...prev.evrad.dailyChecked,
+            [evradId]: !prev.evrad.dailyChecked[evradId],
+          },
+        },
+      }));
+    },
+    [state.settings.hapticsEnabled]
+  );
+
+  const handleStartEvradCounter = useCallback((counterOption: EvradCounterOption) => {
+    setJustReachedTarget(false);
+    setState((prev) => ({
+      ...prev,
+      activeSessionId: counterOption.id,
+      settings: {
+        ...prev.settings,
+        showDuaText: true,
+      },
     }));
   }, []);
 
@@ -338,12 +462,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setActiveModal('sessions')}
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-subtle)',
-              boxShadow: 'var(--shadow-soft)',
-            }}
-            className="btn-spring flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-semibold backdrop-blur-md max-w-[66%] cursor-pointer"
+            className="glass-surface btn-spring flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-semibold max-w-[66%] cursor-pointer"
           >
             <span
               style={{
@@ -358,17 +477,13 @@ export default function App() {
             />
           </button>
 
-          {/* Right Action Icons */}
+          {/* Right Action Icons (Clean 2-icon top bar preserved) */}
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setActiveModal('stats')}
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-secondary)',
-              }}
-              className="btn-spring flex h-10 w-10 items-center justify-center rounded-full border backdrop-blur-md cursor-pointer"
+              style={{ color: 'var(--text-secondary)' }}
+              className="glass-surface btn-spring flex h-10 w-10 items-center justify-center rounded-full border cursor-pointer"
               aria-label="Geçmiş ve İstatistikler"
               title="Geçmiş & İstatistik"
             >
@@ -378,12 +493,8 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveModal('settings')}
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-secondary)',
-              }}
-              className="btn-spring flex h-10 w-10 items-center justify-center rounded-full border backdrop-blur-md cursor-pointer"
+              style={{ color: 'var(--text-secondary)' }}
+              className="glass-surface btn-spring flex h-10 w-10 items-center justify-center rounded-full border cursor-pointer"
               aria-label="Ayarlar"
               title="Ayarlar"
             >
@@ -392,7 +503,7 @@ export default function App() {
           </div>
         </header>
 
-        {/* Slim Daily Program Strip */}
+        {/* Unified Slim Program & Evrad Strip (Design B) */}
         <div className="px-5 pt-1.5 z-20">
           <div
             style={{
@@ -400,107 +511,95 @@ export default function App() {
               borderColor: isTodayCompleted
                 ? 'color-mix(in srgb, var(--gold) 32%, transparent)'
                 : 'var(--border-subtle)',
+              boxShadow: 'var(--shadow-soft)',
             }}
             className="w-full flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2 backdrop-blur-md"
           >
+            {/* Left Side: Today's Weekly Program -> opens Weekly Tab */}
             <button
               type="button"
-              onClick={() => setActiveModal('weekly')}
-              className="flex items-center justify-between gap-2 min-w-0 flex-1 py-0.5 text-left cursor-pointer"
+              onClick={() => openProgramModal('weekly')}
+              className="flex items-center gap-2 min-w-0 flex-1 py-0.5 text-left cursor-pointer"
             >
-              <div className="flex items-center gap-2.5 min-w-0">
-                {isTodayCompleted ? (
-                  <span
-                    style={{ backgroundColor: 'var(--gold)', color: 'var(--bg-app)' }}
-                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full"
-                  >
-                    <Check className="h-3 w-3" strokeWidth={3} />
+              {isTodayCompleted ? (
+                <span
+                  style={{ backgroundColor: 'var(--gold)', color: 'var(--bg-app)' }}
+                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full"
+                >
+                  <Check className="h-3 w-3" strokeWidth={3} />
+                </span>
+              ) : (
+                <CalendarDays
+                  className="h-4 w-4 shrink-0"
+                  style={{ color: 'var(--accent)' }}
+                />
+              )}
+
+              {todayWeeklyItem ? (
+                <div className="min-w-0 flex items-center gap-1.5 text-xs truncate">
+                  <span style={{ color: 'var(--text-secondary)' }} className="shrink-0">
+                    {todayWeeklyItem.shortDay}
                   </span>
-                ) : (
-                  <CalendarDays
-                    className="h-4 w-4 shrink-0"
-                    style={{ color: 'var(--accent)' }}
-                  />
-                )}
-
-                {todayWeeklyItem ? (
-                  <div className="min-w-0 flex items-center gap-1.5 text-xs truncate">
-                    <span style={{ color: 'var(--text-secondary)' }} className="shrink-0">
-                      {todayWeeklyItem.dayName}
-                    </span>
-                    <span style={{ color: 'var(--border-strong)' }}>·</span>
-                    <span
-                      className="font-semibold truncate"
-                      style={{
-                        color: isTodayCompleted ? 'var(--gold)' : 'var(--text-primary)',
-                      }}
-                    >
-                      {todayWeeklyItem.target} {todayWeeklyItem.title}
-                    </span>
-                  </div>
-                ) : (
-                  <div className="min-w-0 flex items-center gap-1.5 text-xs truncate">
-                    <span style={{ color: 'var(--text-secondary)' }}>Pazar</span>
-                    <span style={{ color: 'var(--border-strong)' }}>·</span>
-                    <span className="font-semibold">Haftalık Program</span>
-                  </div>
-                )}
-              </div>
-
-              {(!todayWeeklyItem || isViewingTodayWeekly) && (
-                <div className="flex items-center gap-1 shrink-0">
+                  <span style={{ color: 'var(--border-strong)' }}>·</span>
                   <span
+                    className="font-semibold truncate"
                     style={{
-                      color: isTodayCompleted ? 'var(--gold)' : 'var(--text-secondary)',
+                      color: isTodayCompleted ? 'var(--gold)' : 'var(--text-primary)',
                     }}
-                    className="text-[11px] font-medium tabular-nums"
                   >
-                    {todayWeeklyItem
-                      ? `${todayWeeklyCount.toLocaleString('tr-TR')}/${todayWeeklyItem.target}`
-                      : `${completedWeeklyDays}/6`}
+                    {todayWeeklyItem.target} {todayWeeklyItem.title}
                   </span>
-                  <ChevronRight
-                    className="h-3.5 w-3.5"
-                    style={{ color: 'var(--text-muted)' }}
-                  />
+                </div>
+              ) : (
+                <div className="min-w-0 flex items-center gap-1.5 text-xs truncate">
+                  <span style={{ color: 'var(--text-secondary)' }}>Pazar</span>
+                  <span style={{ color: 'var(--border-strong)' }}>·</span>
+                  <span className="font-semibold">
+                    Haftalık ({completedWeeklyDays}/6)
+                  </span>
                 </div>
               )}
             </button>
 
-            {todayWeeklyItem && !isViewingTodayWeekly && (
-              <div className="flex items-center gap-1.5 shrink-0">
+            {/* Right Side: Quick "Geç" (when away) + Evrâd pill -> opens Daily Evrâd Tab */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {todayWeeklyItem && !isViewingTodayWeekly && (
                 <button
                   type="button"
                   onClick={() => handleSelectSession(todayWeeklyItem.id)}
                   style={{
-                    backgroundColor: 'var(--accent-soft)',
-                    color: 'var(--accent)',
+                    backgroundColor: 'var(--bg-elevated)',
+                    color: 'var(--text-primary)',
+                    borderColor: 'var(--border-subtle)',
                   }}
-                  className="btn-spring rounded-full px-2.5 py-0.5 text-[11px] font-semibold cursor-pointer"
+                  className="btn-spring rounded-full border px-2.5 py-0.5 text-[11px] font-semibold cursor-pointer"
                 >
                   Geç
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveModal('weekly')}
-                  aria-label="Haftalık programı aç"
-                  className="flex items-center justify-center p-0.5 cursor-pointer"
-                >
-                  <ChevronRight
-                    className="h-3.5 w-3.5"
-                    style={{ color: 'var(--text-muted)' }}
-                  />
-                </button>
-              </div>
-            )}
+              )}
+
+              <button
+                type="button"
+                onClick={() => openProgramModal('daily')}
+                style={{
+                  backgroundColor: allDailyEvradDone ? 'var(--gold-soft)' : 'var(--accent-soft)',
+                  color: allDailyEvradDone ? 'var(--gold)' : 'var(--accent)',
+                }}
+                className="btn-spring inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums cursor-pointer"
+                aria-label="Günlük Evrâd ve Hatimler"
+              >
+                <span>Evrâd {checkedDailyEvradCount}/{DAILY_EVRAD_ITEMS.length}</span>
+                <ChevronRight className="h-3 w-3" />
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Optional Dua Text Card (only for our 6 weekly scheduled dhikrs) */}
-        {isDuaVisible && activeWeeklyItem && (
+        {/* Optional Dua Text Card (for Weekly Dhikrs & Started Evrâd/Hatims) */}
+        {isDuaVisible && activeDua && (
           <DuaCard
-            sessionId={activeWeeklyItem.id}
-            dua={activeWeeklyItem.dua}
+            sessionId={activeSession.id}
+            dua={activeDua}
             count={activeSession.count}
           />
         )}
@@ -518,14 +617,7 @@ export default function App() {
 
         {/* Minimal Floating Bottom Dock */}
         <footer className="safe-bottom px-5 pt-1 flex justify-center z-20">
-          <div
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-subtle)',
-              boxShadow: 'var(--shadow-soft)',
-            }}
-            className="inline-flex items-center gap-1 rounded-full border p-1.5 backdrop-blur-md"
-          >
+          <div className="glass-surface inline-flex items-center gap-1 rounded-full border p-1.5">
             <button
               type="button"
               onClick={() =>
@@ -593,12 +685,17 @@ export default function App() {
       </div>
 
       {/* Modals & Drawers */}
-      <WeeklySheet
-        isOpen={activeModal === 'weekly'}
+      <ProgramSheet
+        isOpen={activeModal === 'program'}
+        initialTab={programTab}
         weeklyCounts={state.weekly.counts}
+        evradCounts={state.evrad.counts}
+        dailyChecked={state.evrad.dailyChecked}
         activeSessionId={state.activeSessionId}
         onClose={() => setActiveModal('none')}
         onSelectWeeklyItem={handleSelectSession}
+        onToggleDailyCheck={handleToggleDailyCheck}
+        onStartEvradCounter={handleStartEvradCounter}
       />
 
       <SessionSheet
@@ -628,15 +725,11 @@ export default function App() {
       {/* Reset Confirmation Dialog */}
       {activeModal === 'confirmReset' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-6 backdrop-blur-[3px] animate-fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-6 backdrop-blur-[4px] animate-fade-in"
           onClick={() => setActiveModal('none')}
         >
           <div
-            style={{
-              backgroundColor: 'var(--bg-surface-solid)',
-              borderColor: 'var(--border-subtle)',
-            }}
-            className="w-full max-w-xs rounded-[1.75rem] border p-5 shadow-2xl animate-sheet-up"
+            className="sheet-surface w-full max-w-xs rounded-[1.75rem] border p-5 animate-sheet-up"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-base font-semibold">Sayacı sıfırla?</h3>

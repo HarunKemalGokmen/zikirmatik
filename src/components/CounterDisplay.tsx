@@ -27,15 +27,15 @@ interface CounterDisplayProps {
 function getFontSizeClass(count: number, compact: boolean): string {
   const digits = String(count).length;
   if (compact) {
-    if (digits <= 3) return 'text-[3.4rem] leading-none';
-    if (digits === 4) return 'text-[2.85rem] leading-none';
-    if (digits === 5) return 'text-[2.35rem] leading-none';
-    return 'text-[2rem] leading-none';
+    if (digits <= 3) return 'text-[3.35rem] leading-none';
+    if (digits === 4) return 'text-[2.75rem] leading-none';
+    if (digits === 5) return 'text-[2.25rem] leading-none';
+    return 'text-[1.95rem] leading-none';
   }
   if (digits <= 3) return 'text-[4.75rem] leading-none';
-  if (digits === 4) return 'text-[4rem] leading-none';
-  if (digits === 5) return 'text-[3.25rem] leading-none';
-  return 'text-[2.75rem] leading-none';
+  if (digits === 4) return 'text-[3.95rem] leading-none';
+  if (digits === 5) return 'text-[3.2rem] leading-none';
+  return 'text-[2.7rem] leading-none';
 }
 
 export const CounterDisplay: React.FC<CounterDisplayProps> = ({
@@ -114,6 +114,7 @@ export const CounterDisplay: React.FC<CounterDisplayProps> = ({
   const ringSize = compact ? 204 : 296;
   const strokeWidth = compact ? 4.5 : 5.5;
   const radius = (ringSize - strokeWidth * 2 - (compact ? 12 : 16)) / 2;
+  const innerOrnamentRadius = radius - (compact ? 12 : 17);
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = hasTarget ? circumference * (1 - progress) : circumference;
   const innerInsetPx = compact ? 14 : 20;
@@ -130,7 +131,7 @@ export const CounterDisplay: React.FC<CounterDisplayProps> = ({
       {/* Ambient radial aura behind ring */}
       <div
         className={`pointer-events-none absolute rounded-full blur-3xl transition-all duration-500 ${
-          compact ? 'h-[260px] w-[260px]' : 'h-[380px] w-[380px]'
+          compact ? 'h-[270px] w-[270px]' : 'h-[400px] w-[400px]'
         } ${isGoldState ? 'animate-aura-breathe' : ''}`}
         style={{
           background: isGoldState
@@ -166,7 +167,7 @@ export const CounterDisplay: React.FC<CounterDisplayProps> = ({
             style={{
               backgroundColor: 'var(--gold-soft)',
               color: 'var(--gold)',
-              borderColor: 'color-mix(in srgb, var(--gold) 30%, transparent)',
+              borderColor: 'color-mix(in srgb, var(--gold) 32%, transparent)',
             }}
             className="animate-badge-in inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-semibold tracking-wide"
           >
@@ -222,13 +223,14 @@ export const CounterDisplay: React.FC<CounterDisplayProps> = ({
           />
         ))}
 
-        {/* Inner tactile glass disk */}
+        {/* Inner tactile frosted glass disk with subtle top-left sheen */}
         <div
           style={{
             inset: innerInsetPx,
-            backgroundColor: 'var(--bg-surface)',
+            background:
+              'radial-gradient(circle at 30% 22%, var(--bg-card-highlight) 0%, transparent 60%), var(--bg-surface)',
             borderColor: isGoldState
-              ? 'color-mix(in srgb, var(--gold) 36%, transparent)'
+              ? 'color-mix(in srgb, var(--gold) 38%, transparent)'
               : 'var(--border-subtle)',
             boxShadow: 'var(--shadow-circle)',
           }}
@@ -257,6 +259,17 @@ export const CounterDisplay: React.FC<CounterDisplayProps> = ({
           viewBox={`0 0 ${ringSize} ${ringSize}`}
           className="pointer-events-none relative -rotate-90"
         >
+          {/* Delicate inner orbital accent */}
+          <circle
+            cx={ringSize / 2}
+            cy={ringSize / 2}
+            r={innerOrnamentRadius}
+            fill="none"
+            stroke="var(--border-subtle)"
+            strokeWidth={1}
+            strokeDasharray="2 7"
+            opacity={0.75}
+          />
           {/* Base Track */}
           <circle
             cx={ringSize / 2}
@@ -282,8 +295,8 @@ export const CounterDisplay: React.FC<CounterDisplayProps> = ({
                 transition:
                   'stroke-dashoffset 420ms cubic-bezier(0.22, 1, 0.36, 1), stroke 360ms ease, filter 360ms ease',
                 filter: isGoldState
-                  ? 'drop-shadow(0 0 8px var(--gold-glow))'
-                  : 'drop-shadow(0 0 6px var(--accent-glow))',
+                  ? 'drop-shadow(0 0 9px var(--gold-glow))'
+                  : 'drop-shadow(0 0 7px var(--accent-glow))',
               }}
             />
           )}
@@ -333,12 +346,9 @@ export const CounterDisplay: React.FC<CounterDisplayProps> = ({
           onClick={onDecrement}
           disabled={session.count === 0}
           style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-subtle)',
             color: session.count === 0 ? 'var(--text-muted)' : 'var(--text-primary)',
-            boxShadow: 'var(--shadow-soft)',
           }}
-          className={`btn-spring flex items-center justify-center rounded-full border backdrop-blur-md disabled:opacity-35 cursor-pointer ${
+          className={`glass-surface btn-spring flex items-center justify-center rounded-full border disabled:opacity-35 cursor-pointer ${
             compact ? 'h-10 w-10' : 'h-12 w-12'
           }`}
           aria-label="Sayıyı bir azalt"
@@ -354,12 +364,9 @@ export const CounterDisplay: React.FC<CounterDisplayProps> = ({
           }}
           disabled={session.count === 0}
           style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-subtle)',
             color: session.count === 0 ? 'var(--text-muted)' : 'var(--text-primary)',
-            boxShadow: 'var(--shadow-soft)',
           }}
-          className={`btn-spring flex items-center justify-center rounded-full border backdrop-blur-md disabled:opacity-35 cursor-pointer ${
+          className={`glass-surface btn-spring flex items-center justify-center rounded-full border disabled:opacity-35 cursor-pointer ${
             compact ? 'h-10 w-10' : 'h-12 w-12'
           }`}
           aria-label="Sayacı sıfırla"

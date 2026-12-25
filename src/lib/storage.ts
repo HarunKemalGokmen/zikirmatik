@@ -1,5 +1,6 @@
-import type { AppState, DhikrSession, WeeklyProgress } from '../types';
+import type { AppState, DhikrSession, EvradProgress, WeeklyProgress } from '../types';
 import { getTodayKey } from './date';
+import { DAILY_RESET_COUNTER_IDS, isEvradCounterId } from './evrad';
 import { isValidThemeId } from './themes';
 import { getTodayWeeklyItem, getWeekStartKey, isWeeklyId } from './weekly';
 
@@ -28,12 +29,21 @@ function createFreshWeekly(date: Date = new Date()): WeeklyProgress {
   };
 }
 
+function createFreshEvrad(date: Date = new Date()): EvradProgress {
+  return {
+    dailyDateKey: getTodayKey(date),
+    dailyChecked: {},
+    counts: {},
+  };
+}
+
 export function syncWeeklyWithCurrentDate(state: AppState, now: Date = new Date()): AppState {
   const currentWeekKey = getWeekStartKey(now);
   const todayKey = getTodayKey(now);
   const todayItem = getTodayWeeklyItem(now);
 
   let nextWeekly = state.weekly;
+  let nextEvrad = state.evrad || createFreshEvrad(now);
   let nextActiveId = state.activeSessionId;
   let changed = false;
 
@@ -56,11 +66,28 @@ export function syncWeeklyWithCurrentDate(state: AppState, now: Date = new Date(
     changed = true;
   }
 
+  // Reset daily Evrad checkmarks & daily short counters on new day (preserve multi-day hatim counts)
+  if (nextEvrad.dailyDateKey !== todayKey) {
+    const preservedCounts: Record<string, number> = {};
+    for (const [key, val] of Object.entries(nextEvrad.counts || {})) {
+      if (!DAILY_RESET_COUNTER_IDS.has(key)) {
+        preservedCounts[key] = val;
+      }
+    }
+    nextEvrad = {
+      dailyDateKey: todayKey,
+      dailyChecked: {},
+      counts: preservedCounts,
+    };
+    changed = true;
+  }
+
   if (!changed) return state;
 
   return {
     ...state,
     weekly: nextWeekly,
+    evrad: nextEvrad,
     activeSessionId: nextActiveId,
   };
 }
@@ -74,6 +101,7 @@ export function getInitialState(): AppState {
     sessions: [createDefaultFreeSession()],
     activeSessionId: defaultActiveId,
     weekly: createFreshWeekly(now),
+    evrad: createFreshEvrad(now),
     dailyHistory: {},
     totalAllTime: 0,
     settings: {
@@ -119,15 +147,36 @@ export function getInitialState(): AppState {
             lastAutoDayKey: '',
           };
 
+    const parsedEvrad: EvradProgress =
+      parsed.evrad && typeof parsed.evrad === 'object'
+        ? {
+            dailyDateKey:
+              typeof parsed.evrad.dailyDateKey === 'string'
+                ? parsed.evrad.dailyDateKey
+                : getTodayKey(now),
+            dailyChecked:
+              parsed.evrad.dailyChecked && typeof parsed.evrad.dailyChecked === 'object'
+                ? parsed.evrad.dailyChecked
+                : {},
+            counts:
+              parsed.evrad.counts && typeof parsed.evrad.counts === 'object'
+                ? parsed.evrad.counts
+                : {},
+          }
+        : createFreshEvrad(now);
+
     const candidateActiveId = parsed.activeSessionId;
     const isValidActive =
       typeof candidateActiveId === 'string' &&
-      (isWeeklyId(candidateActiveId) || sessions.some((s) => s.id === candidateActiveId));
+      (isWeeklyId(candidateActiveId) ||
+        isEvradCounterId(candidateActiveId) ||
+        sessions.some((s) => s.id === candidateActiveId));
 
     const hydrated: AppState = {
       sessions,
       activeSessionId: isValidActive ? (candidateActiveId as string) : defaultActiveId,
       weekly: parsedWeekly,
+      evrad: parsedEvrad,
       dailyHistory:
         parsed.dailyHistory && typeof parsed.dailyHistory === 'object'
           ? parsed.dailyHistory

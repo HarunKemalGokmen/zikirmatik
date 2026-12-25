@@ -20,15 +20,11 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[3px] animate-fade-in"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-[4px] animate-fade-in"
       onClick={onClose}
     >
       <div
-        style={{
-          backgroundColor: 'var(--bg-surface-solid)',
-          borderColor: 'var(--border-subtle)',
-        }}
-        className="w-full max-w-md rounded-t-[2rem] border-t px-5 pt-3 pb-6 safe-bottom shadow-2xl animate-sheet-up max-h-[85vh] flex flex-col"
+        className="sheet-surface w-full max-w-md rounded-t-[2rem] border-t px-5 pt-3 pb-6 safe-bottom animate-sheet-up max-h-[88vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div
@@ -53,14 +49,20 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
         </div>
 
         <div className="overflow-y-auto soft-scroll space-y-5 pr-0.5">
-          {/* Curated Dark Themes 2x2 Grid */}
+          {/* Curated Themes 2x3 Grid */}
           <div>
-            <span
-              style={{ color: 'var(--text-secondary)' }}
-              className="block text-xs font-semibold mb-2.5 px-0.5"
-            >
-              Tema
-            </span>
+            <div className="flex items-center justify-between mb-2.5 px-0.5">
+              <span
+                style={{ color: 'var(--text-secondary)' }}
+                className="text-xs font-semibold"
+              >
+                Tema
+              </span>
+              <span style={{ color: 'var(--text-muted)' }} className="text-[11px]">
+                {THEMES.length} atmosfer
+              </span>
+            </div>
+
             <div className="grid grid-cols-2 gap-2.5">
               {THEMES.map((theme) => {
                 const isSelected = settings.theme === theme.id;
@@ -78,11 +80,11 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     }}
                     className="btn-spring relative flex items-center gap-3 rounded-2xl border p-3 text-left cursor-pointer"
                   >
-                    {/* Authentic Mini Ring Swatch */}
+                    {/* Luminous Mini Ring Swatch */}
                     <div
                       style={{
-                        backgroundColor: theme.bgHex,
-                        borderColor: 'rgba(255, 255, 255, 0.1)',
+                        background: `radial-gradient(circle at 50% 0%, ${theme.glowHex} 0%, ${theme.bgHex} 75%)`,
+                        borderColor: 'rgba(255, 255, 255, 0.12)',
                       }}
                       className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
                     >
@@ -92,7 +94,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                           cy="13"
                           r="9.5"
                           fill={theme.surfaceHex}
-                          stroke="rgba(255,255,255,0.12)"
+                          stroke="rgba(255,255,255,0.14)"
                           strokeWidth="2.2"
                         />
                         <circle
@@ -109,7 +111,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                       </svg>
                     </div>
 
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 pr-3">
                       <div className="truncate text-xs font-semibold">{theme.name}</div>
                       <div
                         style={{ color: 'var(--text-secondary)' }}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zikirmatik-cache-v3';
+const CACHE_NAME = 'zikirmatik-cache-v4';
 const CORE_ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {

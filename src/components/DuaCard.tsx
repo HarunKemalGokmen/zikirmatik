@@ -35,7 +35,7 @@ export const DuaCard: React.FC<DuaCardProps> = ({ sessionId, dua, count }) => {
         style={{
           backgroundColor: isHundredthNext ? 'var(--gold-soft)' : 'var(--bg-surface)',
           borderColor: isHundredthNext
-            ? 'color-mix(in srgb, var(--gold) 40%, transparent)'
+            ? 'color-mix(in srgb, var(--gold) 42%, transparent)'
             : 'var(--border-subtle)',
           boxShadow: 'var(--shadow-soft)',
         }}
@@ -47,7 +47,7 @@ export const DuaCard: React.FC<DuaCardProps> = ({ sessionId, dua, count }) => {
             dua.isLong ? 'max-h-[34vh] min-h-[148px] pt-3.5 pb-6' : 'py-4'
           }`}
         >
-          {/* Special 100th Tevhid Badge */}
+          {/* Special 100th Milestone Badge */}
           {isHundredthNext && (
             <div className="mb-2 flex justify-center">
               <span
@@ -69,7 +69,7 @@ export const DuaCard: React.FC<DuaCardProps> = ({ sessionId, dua, count }) => {
             style={{
               color: isHundredthNext ? 'var(--gold)' : 'var(--text-primary)',
             }}
-            className={`font-arabic text-center select-text transition-colors duration-300 ${
+            className={`font-arabic text-center select-text whitespace-pre-line transition-colors duration-300 ${
               dua.isLong
                 ? 'text-[1.2rem] leading-[2.05]'
                 : 'text-[1.55rem] leading-[2.05]'
@@ -82,7 +82,7 @@ export const DuaCard: React.FC<DuaCardProps> = ({ sessionId, dua, count }) => {
           <div
             style={{
               backgroundColor: isHundredthNext
-                ? 'color-mix(in srgb, var(--gold) 25%, transparent)'
+                ? 'color-mix(in srgb, var(--gold) 28%, transparent)'
                 : 'var(--border-subtle)',
             }}
             className="mx-auto my-2.5 h-px w-16"
@@ -93,16 +93,16 @@ export const DuaCard: React.FC<DuaCardProps> = ({ sessionId, dua, count }) => {
             style={{
               color: isHundredthNext ? 'var(--text-primary)' : 'var(--text-secondary)',
             }}
-            className={`text-center select-text transition-colors duration-300 ${
+            className={`text-center select-text whitespace-pre-line transition-colors duration-300 ${
               dua.isLong
-                ? 'text-[12.5px] leading-[1.65]'
-                : 'text-[13.5px] leading-[1.55] font-medium'
+                ? 'text-[12.5px] leading-[1.68]'
+                : 'text-[13.5px] leading-[1.58] font-medium'
             }`}
           >
             {activeTransliteration}
           </p>
 
-          {/* Subtle Tevhid 100th Reminder when on 1..99 */}
+          {/* Subtle 100th Reminder when on 1..99 */}
           {dua.everyHundredth && !isHundredthNext && (
             <p
               style={{ color: 'var(--text-muted)' }}

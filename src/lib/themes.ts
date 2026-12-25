@@ -1,4 +1,10 @@
-export type ThemeId = 'emerald' | 'amber' | 'midnight' | 'obsidian';
+export type ThemeId =
+  | 'emerald'
+  | 'iznik'
+  | 'amber'
+  | 'midnight'
+  | 'dawn'
+  | 'obsidian';
 
 export interface ThemeDefinition {
   id: ThemeId;
@@ -8,44 +14,69 @@ export interface ThemeDefinition {
   surfaceHex: string;
   accentHex: string;
   goldHex: string;
+  glowHex: string;
 }
 
 export const THEMES: ThemeDefinition[] = [
   {
     id: 'emerald',
     name: 'Zümrüt',
-    subtitle: 'Orman gecesi',
-    bgHex: '#0C100F',
-    surfaceHex: '#141C19',
-    accentHex: '#4EB38F',
-    goldHex: '#DEB770',
+    subtitle: 'Ferah orman',
+    bgHex: '#0D1412',
+    surfaceHex: '#16221E',
+    accentHex: '#52C49A',
+    goldHex: '#E6C17A',
+    glowHex: '#1E4639',
+  },
+  {
+    id: 'iznik',
+    name: 'İznik',
+    subtitle: 'Çini turkuazı',
+    bgHex: '#0B1418',
+    surfaceHex: '#132229',
+    accentHex: '#56C2C9',
+    goldHex: '#E8C884',
+    glowHex: '#193D47',
   },
   {
     id: 'amber',
     name: 'Kehribar',
-    subtitle: 'Sıcak kömür',
-    bgHex: '#110F0E',
-    surfaceHex: '#1A1715',
-    accentHex: '#C99A6B',
-    goldHex: '#E5C48B',
+    subtitle: 'Sıcak kadife',
+    bgHex: '#14100E',
+    surfaceHex: '#211B18',
+    accentHex: '#D8A26E',
+    goldHex: '#ECCB8E',
+    glowHex: '#3E2B1E',
   },
   {
     id: 'midnight',
     name: 'Gece',
-    subtitle: 'Mat çivit',
-    bgHex: '#0C1017',
-    surfaceHex: '#131924',
-    accentHex: '#7A9CC6',
-    goldHex: '#D8B67D',
+    subtitle: 'Gök safiri',
+    bgHex: '#0D121C',
+    surfaceHex: '#161E2E',
+    accentHex: '#7EA6D8',
+    goldHex: '#E1BE80',
+    glowHex: '#1E2D47',
+  },
+  {
+    id: 'dawn',
+    name: 'Fecir',
+    subtitle: 'Şafak gülü',
+    bgHex: '#140F17',
+    surfaceHex: '#201826',
+    accentHex: '#D4949A',
+    goldHex: '#EBC88B',
+    glowHex: '#392335',
   },
   {
     id: 'obsidian',
     name: 'Obsidyen',
-    subtitle: 'Saf OLED',
-    bgHex: '#070707',
-    surfaceHex: '#121212',
-    accentHex: '#C9C5BE',
-    goldHex: '#D6B67C',
+    subtitle: 'Saf karbon',
+    bgHex: '#080809',
+    surfaceHex: '#151517',
+    accentHex: '#D4CFC7',
+    goldHex: '#DFBE82',
+    glowHex: '#232220',
   },
 ];
 
